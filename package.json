@@ -12,7 +12,7 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "typescript": "7.0.2"
+    "@biomejs/biome": "2.6.11",
+    "typescript": "7.1.2"
   }
 }
