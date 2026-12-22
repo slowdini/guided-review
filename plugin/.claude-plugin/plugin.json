@@ -1,6 +1,6 @@
 {
   "name": "guided-review",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Walks you through Claude's changes before you open a pull request: sections in reading order, each with a summary, its diffs, and room for comments.",
   "author": {
     "name": "slowdini"
