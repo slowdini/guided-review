@@ -1,0 +1,37 @@
+{
+  "name": "guided-review",
+  "version": "0.1.0",
+  "description": "Walks you through Claude's changes before you open a pull request: sections in reading order, each with a summary, its diffs, and room for comments.",
+  "author": {
+    "name": "slowdini"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "guideModel": {
+      "type": "string",
+      "title": "Guide model",
+      "description": "The model that writes the guide: a full model id, or an alias such as sonnet. Each guide uses your Claude usage.",
+      "default": "claude-haiku-5-5"
+    },
+    "guideEffort": {
+      "type": "string",
+      "title": "Guide effort",
+      "description": "How hard the model thinks about the guide.",
+      "options": ["low", "medium", "high", "xhigh", "max"],
+      "default": "medium"
+    },
+    "offer": {
+      "type": "boolean",
+      "title": "Offer a review",
+      "description": "Show a row above the prompt when Claude finishes a turn that changed files.",
+      "default": true
+    },
+    "offerMinLines": {
+      "type": "number",
+      "title": "Smallest change to offer",
+      "description": "How many changed lines it takes before a review is offered. /guided-review works at any size.",
+      "default": 20
+    }
+  }
+}
