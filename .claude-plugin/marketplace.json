@@ -7,7 +7,12 @@
   "plugins": [
     {
       "name": "guided-review",
-      "source": "./plugin"
+      "source": {
+        "source": "git-subdir",
+        "url": "slowdini/guided-review",
+        "path": "plugin",
+        "ref": "main"
+      }
     }
   ]
 }

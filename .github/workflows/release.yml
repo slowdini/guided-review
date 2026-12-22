@@ -1,0 +1,24 @@
+name: Release
+
+# Tags each new version that reaches main and publishes its GitHub release. Installs come
+# from main, so a merge into main is what ships.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  release:
+    name: Tag and publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: slowdini/developer-toolkit/actions/publish-release@v0
+        with:
+          version-command: jq -r .version plugin/.claude-plugin/plugin.json
+          title: guided-review {tag}
