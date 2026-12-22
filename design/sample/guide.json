@@ -1,0 +1,92 @@
+{
+  "title": "Generate commit messages with Claude",
+  "overview": "Adds a Generate button to the commit composer. A press sends the staged diff and recent commit subjects to a configured model and fills the message field with the reply for editing. Generate never commits, and each press uses Claude usage.",
+  "sections": [
+    {
+      "title": "Draft the message with a model",
+      "summary": "A press reads the staged diff, its file summary and the last ten commit subjects, then asks the configured model for a message in the repository's style. The reply replaces the message field under a new key. A failure shows an error card and leaves the field as it was.",
+      "kind": "core",
+      "hunks": [
+        "h32",
+        "h40"
+      ]
+    },
+    {
+      "title": "Generate button in the composer",
+      "summary": "The commit line becomes a row with Generate at its end. Its label names the model, it is dimmed when nothing is staged, and it has no hotkey. The commit part is fitted to the width so the row does not shift when the staged count changes.",
+      "kind": "core",
+      "hunks": [
+        "h41",
+        "h42",
+        "h43",
+        "h44"
+      ]
+    },
+    {
+      "title": "Options and shared action helpers",
+      "summary": "Adds the commitModel and commitEffort options and passes them to the generator at startup. The busy guard, action runner and repo lookup are exported so Generate uses the same busy and error handling as the other actions.",
+      "kind": "supporting",
+      "hunks": [
+        "h17",
+        "h36",
+        "h37",
+        "h33",
+        "h34",
+        "h35"
+      ]
+    },
+    {
+      "title": "Generate behavior tests and fakes",
+      "summary": "Covers the prompt, the model and effort options, the nothing-staged refusal, failure cases, the busy state, and Commit being turned away while a draft is being written. The fake machine gains answers for git diff and log and a scriptable model.",
+      "kind": "tests",
+      "hunks": [
+        "h18",
+        "h19",
+        "h20",
+        "h21",
+        "h22",
+        "h23",
+        "h24",
+        "h25",
+        "h26",
+        "h27",
+        "h28",
+        "h29",
+        "h30",
+        "h31",
+        "h38",
+        "h39"
+      ]
+    },
+    {
+      "title": "User-facing README",
+      "summary": "Documents the Generate button, that each press uses Claude usage, what the model is sent, and the two new options.",
+      "kind": "docs",
+      "hunks": [
+        "h1",
+        "h2",
+        "h3"
+      ]
+    },
+    {
+      "title": "Design specs and mockups",
+      "summary": "Updates the design notes, component spec, previews and screen mockups for the Generate line, and removes the reserved-later entry for it.",
+      "kind": "docs",
+      "hunks": [
+        "h4",
+        "h5",
+        "h6",
+        "h7",
+        "h8",
+        "h9",
+        "h10",
+        "h11",
+        "h12",
+        "h13",
+        "h14",
+        "h15",
+        "h16"
+      ]
+    }
+  ]
+}
