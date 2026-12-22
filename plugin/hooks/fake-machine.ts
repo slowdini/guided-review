@@ -63,6 +63,8 @@ export type Machine = {
   commands: string[][]
   files: Map<string, string>
   toasts: string[]
+  /** Every control the mod moved the keyboard to, by key. */
+  focused: string[]
   clock: MockClock
 }
 
@@ -145,6 +147,7 @@ export function machine(on: On, world: FakeWorld): Machine {
     commands: [],
     files: new Map(Object.entries(world.files ?? {})),
     toasts: [],
+    focused: [],
     clock: mock.clock(on, { now: NOW }),
   }
 
@@ -215,6 +218,11 @@ export function machine(on: On, world: FakeWorld): Machine {
     if (e.origin.kind === 'plugin') fake.closed.push(e.id)
 
     return { value: undefined }
+  })
+  on('ui.focus', { plugin: '*' }, (_, e) => {
+    if (e.element) fake.focused.push(e.element)
+
+    return {}
   })
   on('ui.toast', (_, e) => {
     fake.toasts.push(e.text)

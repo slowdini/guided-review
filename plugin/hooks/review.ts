@@ -5,6 +5,7 @@ import type { EngineInterface, ModelCompleteResult, ModelEffort } from 'claude-c
 
 import type { Review, Snapshot, Ticket } from '../types'
 import { reanchor } from './comments'
+import { PANE } from './ctx'
 import {
   buildPrompt,
   carryMarks,
@@ -36,7 +37,6 @@ import {
 import { basename } from './text'
 import { githubIssue, TICKET_CHARS, unreadNote } from './tickets'
 
-export const PANE = 'guided-review'
 const TITLE = 'Guided review'
 
 const MODEL_TIMEOUT_MS = 120_000
@@ -230,6 +230,11 @@ export async function writeGuide($: EngineInterface, root: string): Promise<void
   if (!read.ok) return failGuide($, root, `git couldn't read the changes: ${read.message}`)
 
   const { snapshot } = read
+
+  if (snapshot.files.length === 0) {
+    return failGuide($, root, `${snapshot.name} has no changes since ${snapshot.base}.`)
+  }
+
   const old = await getReview($, root)
   const held = old?.guide ? await snapshotOf($, old) : null
 
@@ -409,6 +414,8 @@ export async function goTo($: EngineInterface, root: string, step: number): Prom
   await changeReview($, root, review => ({
     step: Math.min(Math.max(step, 0), review.guide?.sections.length ?? 0),
   }))
+  // The scroll is the pane's, so the next section would open where this one was left.
+  await $.ui.scroll({ in: PANE, to: 'start' }).catch(() => undefined)
 }
 
 /** Marks a section reviewed, or takes the mark off. */

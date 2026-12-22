@@ -1,15 +1,9 @@
 import type { Register } from 'claude-code'
 
 import { noteAnswer, noteMessage } from './context'
+import { PANE } from './ctx'
 import { renderRow } from './offer'
-import {
-  checkAllFresh,
-  checkSoon,
-  configureGuide,
-  openReview,
-  PANE,
-  restoreReviews,
-} from './review'
+import { checkAllFresh, checkSoon, configureGuide, openReview, restoreReviews } from './review'
 import { loadDrafts, setIsOpen, setOffers } from './state'
 import { configureOffer, isEditor, noteEdit, noteTurnStart, offerChanges } from './track'
 import { renderFailure, renderPane } from './view'

@@ -126,6 +126,44 @@ test("on the terminal, Edit opens the comment's field again", async ($, on) => {
   expect((await ui.find({ type: 'Input' }))?.props.value).toBe('Why?')
 })
 
+test('on the terminal, the keyboard stays on the control pressed, or goes to what follows it', async ($, on) => {
+  const fake = await reviewing($, on)
+  const ui = await pane($, 'terminal', { bodyColumns: 80, bodyRows: 40 })
+  const field = async () => (await ui.find({ type: 'Input' }))?.key ?? 'no field'
+  /** Where the keyboard went in one step. */
+  const moved = async (act: () => Promise<unknown>) => {
+    fake.focused.length = 0
+    await act()
+
+    return [...fake.focused]
+  }
+
+  expect(await moved(() => ui.press({ key: 'comment:open' }))).toEqual([await field()])
+  expect(await moved(() => ui.press({ key: 'comment:cancel' }))).toEqual(['comment:open'])
+  await ui.press({ key: 'comment:open' })
+  const key = await field()
+  expect(await moved(() => ui.input({ key, text: 'Why?' }))).toEqual(['comment:open'])
+  // Asked for though it is still drawn: another section's controls would take its place.
+  expect(await moved(() => ui.press({ key: 'next' }))).toEqual(['next'])
+  expect(await moved(() => ui.press({ key: 'previous' }))).toEqual(['next'])
+  expect(await moved(() => ui.press({ key: 'reviewed' }))).toEqual(['reviewed'])
+  expect(await moved(() => ui.press({ key: 'reviewed' }))).toEqual(['send'])
+  expect(await moved(() => ui.press({ key: 'send' }))).toEqual(['back'])
+  expect(await moved(() => ui.press({ key: 'back' }))).toEqual(['reviewed'])
+  await ui.press({ key: 'sections' })
+  expect(await moved(() => ui.press({ key: 'go:1' }))).toEqual(['sections'])
+})
+
+test('on desktop the keyboard stays where the person has it', async ($, on) => {
+  const fake = await reviewing($, on)
+  const ui = await pane($)
+
+  await ui.press({ key: 'reviewed' })
+  await ui.press({ key: 'reviewed' })
+  await ui.press({ key: 'back' })
+  expect(fake.focused).toEqual([])
+})
+
 test('the widget says where the review is, with nothing to press', async ($, on) => {
   await reviewing($, on)
 

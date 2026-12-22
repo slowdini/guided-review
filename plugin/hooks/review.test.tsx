@@ -114,10 +114,11 @@ async function reviewing(
   $: Parameters<typeof start>[0],
   on: Parameters<typeof start>[1],
   w = world(),
+  diff = A + B + T,
 ) {
   const fake = await start($, on, w)
 
-  await turn($, fake, write(w, A + B + T))
+  await turn($, fake, write(w, diff))
   await (await row($)).press({ key: 'offer:start' })
   await fake.clock.settle()
 
@@ -159,6 +160,22 @@ test('Reviewed marks the section and goes on, to a finish that counts them', asy
   await ui.press({ key: 'back' })
   // The one that was skipped.
   expect(await words(ui)).toContain('Section 2 of 3, 2 reviewed')
+})
+
+test('a section shows its tests after the code they are for', async ($, on) => {
+  const w = world()
+  const code = change('src/z.ts', added(20))
+
+  w.model = {
+    reply: JSON.stringify({
+      ...{ title: 'One', overview: 'One.' },
+      sections: [{ title: 'All', summary: 'All.', kind: 'core', hunks: ['h1', 'h2'] }],
+    }),
+  }
+
+  const { ui } = await reviewing($, on, w, T + code)
+
+  expect(await words(ui)).toMatch(/z\.ts src\/.*a\.test\.ts src\//)
 })
 
 test('Previous goes back, and is not offered on the first section', async ($, on) => {

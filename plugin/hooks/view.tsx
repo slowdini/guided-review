@@ -10,7 +10,7 @@ import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
 import type { GuideSection, Review } from '../types'
 import type { Ctx } from './ctx'
-import { BAR, HAIRLINE, isTerminal } from './ctx'
+import { BAR, HAIRLINE, handOn, isTerminal } from './ctx'
 import { sendComments } from './remarks'
 import {
   backToSections,
@@ -26,7 +26,7 @@ import {
   writeGuide,
 } from './review'
 import type { FileView } from './section'
-import { commentCard, commentField, fileList, filesOf } from './section'
+import { commentCard, commentField, fileList, filesOf, handOnToField } from './section'
 import { changePane, getActive, getComments, getPane, getResets, getReviews } from './state'
 import { basename, plural, splitPath } from './text'
 
@@ -56,7 +56,7 @@ export async function renderPane($: EngineInterface, e: PaneInput): Promise<Rend
   if (!snapshot) return lostPane($, e, review)
 
   const ctx: Ctx = { e, review, snapshot, comments, pane, resets }
-  const all = Object.values(reviews)
+  const all = Object.values(reviews).sort((a, b) => a.name.localeCompare(b.name))
 
   if (isTerminal(ctx)) return terminalPane($, ctx, all)
   if (e.props.placement === 'full' && e.props.bodyColumns >= TWO_COLUMNS) {
@@ -178,8 +178,8 @@ function notices($: EngineInterface, ctx: Ctx): RenderElement | null {
         </Text>
         <Text dimColor size="footnote">
           {guide
-            ? 'This usually takes 15 to 25 seconds. The guide below stays until the new one is ready.'
-            : 'This usually takes 15 to 25 seconds. The files are below if you want to start now.'}
+            ? 'This usually takes under half a minute. The guide below stays until the new one is ready.'
+            : 'This usually takes under half a minute. The files are below if you want to start now.'}
         </Text>
       </Box>
     )
@@ -249,11 +249,30 @@ function noticeCard(
           variant="primary"
           label={card.button.label}
           // Not waited for: the button would show as pressed until the guide is written.
-          onPress={() => void $.clock.after(0, () => void writeGuide($, root))}
+          onPress={async () => {
+            $.clock.after(0, () => void writeGuide($, root))
+            await handOn($, ctx, ctx.review.guide ? homeKey(ctx, ctx.review.step) : 'comment:open')
+          }}
         />
       </Box>
     </Box>
   )
+}
+
+/** The control the terminal's keyboard goes to on a section, or on the finish. */
+function homeKey(ctx: Ctx, step: number, unsent = ctx.comments.length): string {
+  if (step < (ctx.review.guide?.sections.length ?? 0)) return 'reviewed'
+
+  return unsent > 0 ? 'send' : 'back'
+}
+
+/** Sends the comments, and moves the terminal's keyboard on once Send has gone. */
+async function send($: EngineInterface, ctx: Ctx): Promise<void> {
+  const { root, guide, step } = ctx.review
+
+  await sendComments($, root)
+  if ((await getComments($, root)).length > 0) return
+  await handOn($, ctx, guide ? homeKey(ctx, step, 0) : 'comment:open')
 }
 
 // ---- how far the review is --------------------------------------------------------
@@ -390,7 +409,14 @@ function sectionList(
               onPress={() => markSection($, review.root, i)}
             />
             <Box flexGrow={1} flexShrink={1}>
-              <Button key={`go:${i}`} plain onPress={() => goTo($, review.root, i)}>
+              <Button
+                key={`go:${i}`}
+                plain
+                onPress={async () => {
+                  await goTo($, review.root, i)
+                  await handOn($, ctx, 'sections')
+                }}
+              >
                 <Text weight={i === review.step ? 'semibold' : 'regular'}>{section.title}</Text>
               </Button>
             </Box>
@@ -425,12 +451,7 @@ function commentStatus($: EngineInterface, ctx: Ctx): RenderElement {
     <Box gap="md">
       <Text>{plural(count, 'comment')} not sent</Text>
       {!isFinish && !isTerminal(ctx) && (
-        <Button
-          key="send"
-          plain
-          label="Send to Claude"
-          onPress={() => sendComments($, review.root)}
-        />
+        <Button key="send" plain label="Send to Claude" onPress={() => send($, ctx)} />
       )}
     </Box>
   )
@@ -477,14 +498,29 @@ function sectionHead($: EngineInterface, ctx: Ctx, section: GuideSection): Rende
 
 function stepButtons($: EngineInterface, ctx: Ctx): RenderElement {
   const { Box, Button } = $.ui.resolve(ctx.e)
-  const { root, step } = ctx.review
+  const { root, step, guide } = ctx.review
+  const last = (guide?.sections.length ?? 0) - 1
 
   return (
     <Box gap="sm" flexShrink={0}>
       {step > 0 && (
-        <Button key="previous" label="Previous" onPress={() => goTo($, root, step - 1)} />
+        <Button
+          key="previous"
+          label="Previous"
+          onPress={async () => {
+            await goTo($, root, step - 1)
+            await handOn($, ctx, step > 1 ? 'previous' : 'next')
+          }}
+        />
       )}
-      <Button key="next" label="Next" onPress={() => goTo($, root, step + 1)} />
+      <Button
+        key="next"
+        label="Next"
+        onPress={async () => {
+          await goTo($, root, step + 1)
+          await handOn($, ctx, step < last ? 'next' : homeKey(ctx, step + 1))
+        }}
+      />
     </Box>
   )
 }
@@ -518,7 +554,10 @@ function reviewedButton(
       key="reviewed"
       variant="primary"
       label={isLast ? 'Reviewed, finish' : 'Reviewed, go to next'}
-      onPress={() => finishSection($, ctx.review)}
+      onPress={async () => {
+        await finishSection($, ctx.review)
+        await handOn($, ctx, homeKey(ctx, ctx.review.step + 1))
+      }}
     />
   )
 }
@@ -564,10 +603,17 @@ function finishButtons($: EngineInterface, ctx: Ctx): RenderElement {
           key="send"
           variant="primary"
           label={`Send ${plural(comments.length, 'comment')} to Claude`}
-          onPress={() => sendComments($, review.root)}
+          onPress={() => send($, ctx)}
         />
       )}
-      <Button key="back" label="Back to the sections" onPress={() => backToSections($, review)} />
+      <Button
+        key="back"
+        label="Back to the sections"
+        onPress={async () => {
+          await backToSections($, review)
+          await handOn($, ctx, 'reviewed')
+        }}
+      />
     </Box>
   )
 }
@@ -601,14 +647,17 @@ function terminalFoot($: EngineInterface, ctx: Ctx): RenderElement {
           <Button
             key="comment:open"
             label={label}
-            onPress={() => changePane($, () => ({ commentOn: only.file.path }))}
+            onPress={async () => {
+              await changePane($, () => ({ commentOn: only.file.path }))
+              await handOnToField($, ctx, only.file.path)
+            }}
           />
         )}
         {comments.length > 0 && (
           <Button
             key="send"
             label={`Send ${plural(comments.length, 'comment')}`}
-            onPress={() => sendComments($, review.root)}
+            onPress={() => send($, ctx)}
           />
         )}
       </Box>
@@ -644,7 +693,10 @@ function terminalComment(
         plain
         dimColor
         label="Close"
-        onPress={() => changePane($, () => ({ commentOn: null, missed: null }))}
+        onPress={async () => {
+          await changePane($, () => ({ commentOn: null, missed: null }))
+          await handOn($, ctx, 'comment:open')
+        }}
       />
     </Box>
   )

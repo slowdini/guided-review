@@ -102,6 +102,20 @@ test('Update guide keeps the marks of sections that did not change, and opens th
   expect(said).not.toContain(STALE)
 })
 
+test('Update guide with nothing left to review says so, and asks no model', async ($, on) => {
+  const { fake, w, ui } = await reviewing($, on)
+
+  await turn($, fake, () => {
+    w.repos['/w/app']!.diff = ''
+  })
+  await ui.press({ key: 'guide:update' })
+  await fake.clock.settle()
+  expect(fake.models).toHaveLength(1)
+  expect(await words(ui)).toContain(
+    "The guide wasn't updated: app has no changes since dev. The one below is from before.",
+  )
+})
+
 test('the old guide stays on screen while the new one is written', async ($, on) => {
   const { fake, w, ui } = await reviewing($, on)
   let open = () => {}
