@@ -1,0 +1,13 @@
+{
+  "name": "guided-review",
+  "description": "guided-review: a guided tour of Claude's changes, before you open a pull request.",
+  "owner": {
+    "name": "slowdini"
+  },
+  "plugins": [
+    {
+      "name": "guided-review",
+      "source": "./plugin"
+    }
+  ]
+}
