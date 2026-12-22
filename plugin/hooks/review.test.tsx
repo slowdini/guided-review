@@ -16,7 +16,6 @@ const T = change('src/a.test.ts', added(8, 'check'))
 
 export const GUIDE = {
   title: 'Add a parser',
-  overview: 'It parses.',
   sections: [
     { title: 'The parser', summary: 'Reads the input.', kind: 'core', hunks: ['h1'] },
     { title: 'Its callers', summary: 'They call it.', kind: 'supporting', hunks: ['h2'] },
@@ -168,7 +167,7 @@ test('a section shows its tests after the code they are for', async ($, on) => {
 
   w.model = {
     reply: JSON.stringify({
-      ...{ title: 'One', overview: 'One.' },
+      ...{ title: 'One' },
       sections: [{ title: 'All', summary: 'All.', kind: 'core', hunks: ['h1', 'h2'] }],
     }),
   }
@@ -341,4 +340,50 @@ test('changes in two repositories are picked between, each with its own guide', 
   await fake.clock.settle()
   expect(fake.models).toHaveLength(2)
   expect(await words(ui)).toContain('Section 1 of 1')
+})
+
+test('/guided-review while the guide is written opens the pane and asks no second time', async ($, on) => {
+  const { held, open } = gate()
+  const w = { ...world(), model: { reply: JSON.stringify(GUIDE), gate: held } }
+  const fake = await start($, on, w)
+
+  write(w, A + B + T)()
+  await command($)
+  await fake.clock.settle()
+  await command($)
+  await fake.clock.settle()
+  open()
+  await fake.clock.settle()
+  expect(fake.models).toHaveLength(1)
+  expect(await words(await pane($))).toContain('Section 1 of 3')
+})
+
+test('a change with no diff to show needs no model', async ($, on) => {
+  const w = world()
+  const fake = await start($, on, w)
+
+  write(w, change('package-lock.json', added(40)))()
+  await command($)
+  await fake.clock.settle()
+  expect(fake.models).toHaveLength(0)
+  expect(await words(await pane($))).toContain('Files without a diff')
+})
+
+test('whatever goes wrong while the guide is written, the pane says so and tries again', async ($, on) => {
+  const w = world()
+  const huge = { ...GUIDE, title: 'x'.repeat(150_000) }
+  const fake = await start($, on, w)
+
+  w.model = { reply: JSON.stringify(huge) }
+  write(w, A + B + T)()
+  await command($)
+  await fake.clock.settle()
+
+  const ui = await pane($)
+
+  expect(await words(ui)).toContain("✗ The guide wasn't written")
+  w.model = { reply: JSON.stringify(GUIDE) }
+  await ui.press({ key: 'guide:retry' })
+  await fake.clock.settle()
+  expect(await words(ui)).toContain('Section 1 of 3')
 })

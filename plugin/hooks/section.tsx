@@ -203,13 +203,17 @@ function diffPart($: EngineInterface, ctx: Ctx, view: FileView, room: number): R
   )
 }
 
-/** Goes to the first section that has a file, with the file unfolded. */
-async function goToFile($: EngineInterface, ctx: Ctx, path: string): Promise<void> {
+/** The first section that shows a file's diff; -1 when the changes no longer hold it. */
+function stepOf(ctx: Ctx, path: string): number {
   const sections = ctx.review.guide?.sections ?? []
-  const step = sections.findIndex((section, i) =>
-    filesOf(ctx, section, i).some(view => view.file.path === path),
-  )
 
+  return sections.findIndex((section, i) =>
+    filesOf(ctx, section, i).some(view => view.file.path === path && view.hunks.length > 0),
+  )
+}
+
+/** Goes to a section, with one of its files unfolded. */
+async function goToFile($: EngineInterface, ctx: Ctx, step: number, path: string): Promise<void> {
   await changePane($, now => ({ folds: { ...now.folds, [foldId(step, path)]: true } }))
   await goTo($, ctx.review.root, step)
 }
@@ -225,6 +229,10 @@ export function commentCard(
   const { root } = ctx.review
   const { id, path, lines, text, isOld } = comment
   const where = `${whereText(lines)}${isOld ? ', before the code changed' : ''}`
+  const place = `${splitPath(path).name}, ${where.toLowerCase()}`
+  const step = isOnFinish ? stepOf(ctx, path) : ctx.review.step
+  // Without its file there is no field to put it back in, so Edit would lose it.
+  const isPlaced = step >= 0
 
   return (
     <Box
@@ -235,31 +243,33 @@ export function commentCard(
       paddingX={1}
     >
       <Box justifyContent="space-between" gap="md">
-        {isOnFinish ? (
+        {isOnFinish && isPlaced ? (
           <Button
             key={`place:${id}`}
             plain
-            label={`${splitPath(path).name}, ${where.toLowerCase()}`}
+            label={place}
             onPress={async () => {
-              await goToFile($, ctx, path)
+              await goToFile($, ctx, step, path)
               await handOn($, ctx, 'reviewed')
             }}
           />
         ) : (
-          <Text dimColor>{where}</Text>
+          <Text dimColor>{isOnFinish ? place : where}</Text>
         )}
         <Box gap="md" flexShrink={0}>
-          <Button
-            key={`edit:${id}`}
-            plain
-            dimColor
-            label="Edit"
-            onPress={async () => {
-              if (isOnFinish) await goToFile($, ctx, path)
-              await editComment($, root, comment)
-              await handOnToField($, ctx, path)
-            }}
-          />
+          {isPlaced && (
+            <Button
+              key={`edit:${id}`}
+              plain
+              dimColor
+              label="Edit"
+              onPress={async () => {
+                if (isOnFinish) await goToFile($, ctx, step, path)
+                await editComment($, root, comment)
+                await handOnToField($, ctx, path)
+              }}
+            />
+          )}
           <Button
             key={`delete:${id}`}
             plain

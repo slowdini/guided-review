@@ -6,6 +6,9 @@ import type { Ticket } from '../types'
 /** The most of one ticket the guide is given. */
 export const TICKET_CHARS = 6000
 
+/** The most of all of them together: the engine keeps no value past 100,000 characters. */
+const ALL_CHARS = 80_000
+
 const LINKS: readonly [RegExp, (match: RegExpMatchArray) => string][] = [
   [/https:\/\/linear\.app\/[\w-]+\/issue\/([A-Z][A-Z0-9]*-\d+)/gi, m => (m[1] ?? '').toUpperCase()],
   [/https:\/\/[\w.-]+\/browse\/([A-Z][A-Z0-9]*-\d+)/g, m => m[1] ?? ''],
@@ -69,6 +72,13 @@ export function noteTicketText(
   })
 
   return isChanged ? noted : tickets
+}
+
+/** The tickets with their texts short enough to keep them all. */
+export function fitTickets(tickets: Ticket[]): Ticket[] {
+  const most = Math.min(TICKET_CHARS, Math.floor(ALL_CHARS / tickets.length))
+
+  return tickets.map(ticket => ({ ...ticket, text: ticket.text?.slice(0, most) ?? null }))
 }
 
 /** Whether a text names a ticket: `APP-1`, and not `APP-12`. */

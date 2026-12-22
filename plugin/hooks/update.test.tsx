@@ -4,7 +4,19 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FakeWorld, TestEngine } from './fake-machine'
-import { added, change, command, DATA, NOW, pane, row, start, turn, words } from './fake-machine'
+import {
+  added,
+  change,
+  command,
+  DATA,
+  edit,
+  NOW,
+  pane,
+  row,
+  start,
+  turn,
+  words,
+} from './fake-machine'
 
 const A = change('src/a.ts', added(20, 'a'))
 const B = change('src/b.ts', added(20, 'b'))
@@ -13,7 +25,6 @@ const B2 = change('src/b.ts', added(21, 'b'))
 const guide = (first: string, second: string) =>
   JSON.stringify({
     title: 'Letters',
-    overview: 'More letters.',
     sections: [
       { title: first, summary: 'One.', kind: 'core', hunks: ['h1'] },
       { title: second, summary: 'Two.', kind: 'core', hunks: ['h2'] },
@@ -59,12 +70,7 @@ test('an edit shows while the turn is still going', async ($, on) => {
   const { fake, w, ui } = await reviewing($, on)
 
   w.repos['/w/app']!.diff = A + B2
-  await $.tool.call({
-    tool: 'Edit',
-    file_path: '/w/app/src/b.ts',
-    old_string: 'x',
-    new_string: 'y',
-  })
+  await edit($, '/w/app/src/b.ts')
   await fake.clock.advance(1500)
   expect(await words(ui)).toContain(STALE)
 })

@@ -15,8 +15,8 @@ import {
   SCHEMA,
   SYSTEM,
 } from './guide'
-import { hashOf } from './hash'
-import { dataFolder, readRepo, topLevel, workspaceRepos } from './repos'
+import { readRepo, topLevel, workspaceRepos } from './repos'
+import { forgetSnapshots, keep, prune, snapshotOf } from './saved'
 import {
   changeComments,
   changePane,
@@ -28,7 +28,6 @@ import {
   getReview,
   getReviews,
   getTickets,
-  putReview,
   resetPane,
   setActive,
   setIsOpen,
@@ -44,12 +43,6 @@ const EFFORTS: readonly ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'
 const DEFAULT_MODEL = 'claude-haiku-5-5'
 
 let settings: { model: string; effort: ModelEffort } = { model: DEFAULT_MODEL, effort: 'medium' }
-
-/** Each review's changes, by root and hash. They are too big for $.state, so a file holds them too. */
-const snapshots = new Map<string, Snapshot>()
-
-/** How long a file of changes is kept after it was written. */
-const KEEP_MS = 30 * 86_400_000
 
 /** How long the row above the prompt takes to go once it has nothing to say. */
 const ROW_GONE_MS = 100
@@ -71,24 +64,6 @@ export function configureGuide(options: { guideModel?: unknown; guideEffort?: un
 
 /** The guide's model as the pane names it. */
 export const guideModel = () => modelName(settings.model)
-
-/** The changes a review shows; null when their file is gone. */
-export async function snapshotOf($: EngineInterface, review: Review): Promise<Snapshot | null> {
-  const key = `${review.root}\n${review.hash}`
-  const held = snapshots.get(key)
-
-  if (held) return held
-  try {
-    const saved = JSON.parse(await $.fs.read(await snapshotPath($, review))) as Snapshot
-
-    if (saved.hash !== review.hash || !Array.isArray(saved.files)) return null
-    snapshots.set(key, saved)
-
-    return saved
-  } catch {
-    return null
-  }
-}
 
 // ---- opening ----------------------------------------------------------------
 
@@ -182,7 +157,7 @@ export async function openReview($: EngineInterface): Promise<string> {
       const review = await getReview($, chosen.root)
 
       if (review?.guide) await checkFresh($, chosen.root)
-      else await writeGuide($, chosen.root)
+      else if (review?.status !== 'writing') await writeGuide($, chosen.root)
     })()
   })
 
@@ -238,42 +213,60 @@ export async function writeGuide($: EngineInterface, root: string): Promise<void
   asked.set(root, ask)
 
   const isCurrent = () => asked.get(root) === ask
+  let problem: string | null
+
+  try {
+    problem = await tryGuide($, root, isCurrent)
+  } catch (error) {
+    // Left at "writing", the pane would have no button to try again with.
+    problem = messageOf(error)
+  }
+  if (problem !== null && isCurrent()) {
+    await changeReview($, root, () => ({ status: 'failed', problem }))
+  }
+}
+
+/** Writes the guide and puts it on screen; what went wrong, or null. */
+async function tryGuide(
+  $: EngineInterface,
+  root: string,
+  isCurrent: () => boolean,
+): Promise<string | null> {
+  // Said before git is read, so the press shows at once.
+  await changeReview($, root, () => ({ status: 'writing', problem: null }))
+
   const read = await readRepo($, root)
 
-  if (!read.ok) return failGuide($, root, `git couldn't read the changes: ${read.message}`)
+  if (!isCurrent()) return null
+  if (!read.ok) return `git couldn't read the changes: ${read.message}`
 
   const { snapshot } = read
 
-  if (snapshot.files.length === 0) {
-    return failGuide($, root, `${snapshot.name} has no changes since ${snapshot.base}.`)
-  }
+  if (snapshot.files.length === 0) return `${snapshot.name} has no changes since ${snapshot.base}.`
 
   const old = await getReview($, root)
   const held = old?.guide ? await snapshotOf($, old) : null
 
-  if (old?.guide && held) {
-    await changeReview($, root, () => ({ status: 'writing', problem: null }))
-  } else {
-    await keep($, { ...newReview(snapshot), status: 'writing' }, snapshot)
-  }
+  if (!held) await keep($, { ...newReview(snapshot), status: 'writing' }, snapshot)
 
   const tickets = await readIssues($)
   const { prompt, cut } = buildPrompt(snapshot, await getPrompts($), tickets)
-  const reply = await askModel($, prompt)
+  const hasDiff = snapshot.files.some(file => file.hunks.length > 0)
+  const reply = hasDiff ? await askModel($, prompt) : NOTHING_TO_GROUP
 
-  if (!isCurrent()) return
-  if (!reply.ok) return failGuide($, root, reply.problem)
+  if (!isCurrent()) return null
+  if (!reply.ok) return reply.problem
 
   const guide = readGuide(reply.text, snapshot)
 
-  if (!guide) return failGuide($, root, `${guideModel()}'s answer wasn't a guide.`)
+  if (!guide) return `${guideModel()}'s answer wasn't a guide.`
 
-  const unread = unreadNote(tickets)
+  const unread = hasDiff ? unreadNote(tickets) : null
   // Read again: the person may have marked sections while the guide was written.
   const now = await getReview($, root)
 
   // Gone with its conversation, as after /clear.
-  if (!now) return
+  if (!now) return null
 
   const done =
     now.guide && held
@@ -281,8 +274,6 @@ export async function writeGuide($: EngineInterface, root: string): Promise<void
       : guide.sections.map(() => false)
   const next = done.indexOf(false)
 
-  await changeComments($, root, list => reanchor(list, snapshot.files))
-  await resetPane($)
   await keep(
     $,
     {
@@ -297,8 +288,17 @@ export async function writeGuide($: EngineInterface, root: string): Promise<void
     },
     snapshot,
   )
+  await changeComments($, root, list => reanchor(list, snapshot.files))
+  await resetPane($)
   await checkFresh($, root)
+
+  return null
 }
+
+/** Stands in for the model's answer when every file is a lockfile, binary or the like. */
+const NOTHING_TO_GROUP = { ok: true, text: '{"sections":[]}' } as const
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 function cutNote(cut: readonly string[]): string {
   const names = listOf(cut.map(basename))
@@ -312,10 +312,6 @@ export function listOf(names: readonly string[]): string {
   if (names.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more files`
-}
-
-async function failGuide($: EngineInterface, root: string, problem: string): Promise<void> {
-  await changeReview($, root, () => ({ status: 'failed', problem }))
 }
 
 async function askModel(
@@ -335,7 +331,7 @@ async function askModel(
       timeoutMs: MODEL_TIMEOUT_MS,
     })
   } catch (error) {
-    return { ok: false, problem: error instanceof Error ? error.message : String(error) }
+    return { ok: false, problem: messageOf(error) }
   }
   if (result.isAnswered) return { ok: true, text: result.text }
 
@@ -449,47 +445,20 @@ export function backToSections($: EngineInterface, review: Review) {
   return goTo($, review.root, Math.max(review.done.indexOf(false), 0))
 }
 
-// ---- keeping --------------------------------------------------------------------
-
-/** Puts a review on screen with its changes, and saves the changes so a resumed session has them. */
-async function keep($: EngineInterface, review: Review, snapshot: Snapshot): Promise<void> {
-  const before = await getReview($, review.root)
-
-  snapshots.set(`${review.root}\n${review.hash}`, snapshot)
-  await putReview($, review)
-  if (before && before.hash !== review.hash) snapshots.delete(`${before.root}\n${before.hash}`)
-
-  await $.fs
-    .write(await snapshotPath($, review), JSON.stringify(snapshot))
-    // Only a resumed session misses it, and there the pane offers a new guide.
-    .catch(() => undefined)
-}
-
-/** Named by what it holds, so a fork of the conversation finds it too. */
-async function snapshotPath($: EngineInterface, review: Review): Promise<string> {
-  return `${await dataFolder($)}/changes-${hashOf(review.root)}-${review.hash}.json`
-}
+// ---- picking up again ----------------------------------------------------------
 
 /** Picks the reviews up again as a session starts or resumes, or this code reloads. */
 export async function restoreReviews($: EngineInterface): Promise<void> {
-  snapshots.clear()
+  forgetSnapshots()
   for (const review of Object.values(await getReviews($))) {
     if (review.status !== 'writing') continue
-    await failGuide($, review.root, 'Claude Code restarted before it was finished.')
+    await changeReview($, review.root, () => ({
+      status: 'failed',
+      problem: 'Claude Code restarted before it was finished.',
+    }))
   }
   $.clock.after(0, () => {
     void checkAllFresh($)
     void prune($).catch(() => undefined)
   })
-}
-
-/** Removes the files of changes nothing has written for a month. */
-async function prune($: EngineInterface): Promise<void> {
-  const folder = await dataFolder($)
-  const now = await $.clock.now()
-
-  for (const { name, kind, mtimeMs } of await $.fs.list(folder)) {
-    if (kind !== 'file' || !/^(changes|index)-/.test(name) || now - mtimeMs < KEEP_MS) continue
-    await $.fs.remove(`${folder}/${name}`)
-  }
 }

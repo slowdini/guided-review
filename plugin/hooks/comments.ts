@@ -126,7 +126,7 @@ export function commentsMessage(
   comments: readonly ReviewComment[],
   review: { name: string; base: string; isStale: boolean },
 ): string {
-  const intro = `The user read your changes in ${review.name} since ${review.base} in the guided review and left ${plural(comments.length, 'comment')}, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.`
+  const intro = `The user went through a guided review of the changes in ${review.name} since ${review.base} and left ${plural(comments.length, 'comment')}, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.`
   const moved = review.isStale
     ? ' The code has changed since the version they read, so lines may have moved.'
     : ''

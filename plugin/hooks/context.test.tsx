@@ -81,3 +81,14 @@ test('a linked ticket nothing could read is named in the pane', async ($, on) =>
     "APP-12 wasn't read in this session, so the guide doesn't use it.",
   )
 })
+
+test('the text of many tickets is shortened to keep them all', async ($, on) => {
+  const w = world({ tools: { mcp__linear__get_issue: 'x'.repeat(8000) } })
+  const fake = await start($, on, w)
+  const ids = Array.from({ length: 24 }, (_, i) => `APP-${i + 1}`)
+
+  await say($, ids.map(id => `https://linear.app/acme/issue/${id}/x`).join(' '))
+  for (const id of ids) await $.tool.call({ tool: 'mcp__linear__get_issue', id } as never)
+  await review($, fake, w)
+  expect(await words(await pane($))).not.toContain('read in this session')
+})

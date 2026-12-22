@@ -84,8 +84,21 @@ export async function editComment(
   await replaceDraft($, field, [comment.text, getDraft(field)].filter(Boolean).join('\n\n'))
 }
 
+/** Repositories whose comments are on their way: a second press would send them again. */
+const sending = new Set<string>()
+
 /** Sends every comment of a review to Claude as one message. */
 export async function sendComments($: EngineInterface, root: string): Promise<void> {
+  if (sending.has(root)) return
+  sending.add(root)
+  try {
+    await submitComments($, root)
+  } finally {
+    sending.delete(root)
+  }
+}
+
+async function submitComments($: EngineInterface, root: string): Promise<void> {
   await checkFresh($, root)
 
   const [review, comments] = await Promise.all([getReview($, root), getComments($, root)])

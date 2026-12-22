@@ -56,7 +56,7 @@ export type GuideSection = {
   files: string[]
 }
 
-export type Guide = { title: string; overview: string; sections: GuideSection[] }
+export type Guide = { title: string; sections: GuideSection[] }
 
 /** A ticket the person's messages name, and its text once Claude or `gh` has read it. */
 export type Ticket = {

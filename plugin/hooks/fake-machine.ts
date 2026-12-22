@@ -126,7 +126,6 @@ function plainGuide(prompt: string): string {
 
   return JSON.stringify({
     title: 'All of it',
-    overview: 'Everything.',
     sections: [{ title: 'Everything', summary: 'All changes.', kind: 'core', hunks }],
   })
 }
@@ -294,6 +293,17 @@ export async function turn(
   await work()
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId, reason })
   await fake.clock.advance(1000)
+}
+
+/** Claude edits a file. */
+export function edit($: TestEngine, path: string) {
+  // The type of every tool's call at once is more than TypeScript works out here.
+  return $.tool.call({
+    tool: 'Edit',
+    file_path: path,
+    old_string: 'x',
+    new_string: 'y',
+  } as never)
 }
 
 /** Closes the pane from outside the mod, as the person does: a plugin a test loads beside it. */

@@ -28,11 +28,11 @@ For each section write:
 - summary: 1 to 3 short sentences. Say what changes in behavior and why, using the request for the why. If the reason isn't stated or evident, say only what changes. Name a function or file only when the reader needs it to follow along, in backticks.
 - kind: core, supporting, tests, or docs.
 
-Also write a title for the whole change, 3 to 8 words in sentence case, and an overview: 1 or 2 sentences a developer could read alone and know what they're about to review.
+Also write a title for the whole change, 3 to 8 words in sentence case.
 
 Write plainly, for a developer who knows the codebase but hasn't seen this change. Prefer what the code now does over how the diff is laid out.
 
-Reply with JSON alone: {"title", "overview", "sections": [{"title", "summary", "kind", "hunks": ["h1", ...]}]}.`
+Reply with JSON alone: {"title", "sections": [{"title", "summary", "kind", "hunks": ["h1", ...]}]}.`
 
 const TEXT = { type: 'string' }
 const KINDS = ['core', 'supporting', 'tests', 'docs'] as const
@@ -40,10 +40,9 @@ const KINDS = ['core', 'supporting', 'tests', 'docs'] as const
 export const SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'overview', 'sections'],
+  required: ['title', 'sections'],
   properties: {
     title: TEXT,
-    overview: TEXT,
     sections: {
       type: 'array',
       items: {
@@ -175,7 +174,6 @@ export function readGuide(reply: string, snapshot: Snapshot): Guide | null {
 
   return {
     title: words(data.title) || 'Guided review',
-    overview: words(data.overview),
     sections: [
       ...sections,
       ...leftOver(

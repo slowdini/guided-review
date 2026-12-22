@@ -13,7 +13,6 @@ const DIFF =
 
 const GUIDE = JSON.stringify({
   title: 'Letters',
-  overview: 'More letters.',
   sections: [
     { title: 'First', summary: 'One.', kind: 'core', hunks: ['h1'] },
     { title: 'Second', summary: 'Two.', kind: 'core', hunks: ['h2', 'h3'] },

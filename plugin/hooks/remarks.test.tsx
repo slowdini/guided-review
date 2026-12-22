@@ -11,7 +11,6 @@ const DIFF =
 
 const GUIDE = JSON.stringify({
   title: 'Count higher',
-  overview: 'More numbers.',
   sections: [
     { title: 'Numbers', summary: 'New ones.', kind: 'core', hunks: ['h1'] },
     { title: 'Lines', summary: 'More.', kind: 'supporting', hunks: ['h2'] },
@@ -234,3 +233,29 @@ test(
     expect(await words(above)).toBe('')
   },
 )
+
+test('pressing Send twice sends the comments once', async ($, on) => {
+  const { fake, ui, comment } = await reviewing($, on)
+
+  await comment('src/a.ts', 'Why three?')
+  await Promise.all([ui.press({ key: 'send' }), ui.press({ key: 'send' })])
+  expect(fake.sent).toHaveLength(1)
+  expect(await words(ui)).toContain('✓ Sent 1 comment')
+})
+
+test('a comment on a file the updated guide no longer has can only be read, sent or deleted', async ($, on) => {
+  const { fake, w, ui, comment } = await reviewing($, on)
+
+  await comment('src/a.ts', 'Why three?')
+  await turn($, fake, () => {
+    w.repos['/w/app']!.diff = change('src/b.ts', added(20))
+  })
+  w.model = {}
+  await ui.press({ key: 'guide:update' })
+  await fake.clock.settle()
+  await ui.press({ key: 'reviewed' })
+
+  expect(await words(ui)).toContain('a.ts, whole file Delete Why three?')
+  await ui.press({ key: 'send' })
+  expect(fake.sent[0]?.text).toContain('Why three?')
+})

@@ -3,7 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FakeWorld } from './fake-machine'
-import { added, change, row, say, start, turn, words } from './fake-machine'
+import { added, change, edit, row, say, start, turn, words } from './fake-machine'
 
 const world = (diff = ''): FakeWorld => ({ root: '/w/app', repos: { '/w/app': { diff } } })
 const BIG = change('src/a.ts', [...added(30), '-old']) + change('src/b.ts', added(5))
@@ -147,12 +147,7 @@ test('a repository outside the workspace is offered once Claude edits a file in 
   const fake = await start($, on, w)
 
   await turn($, fake, async () => {
-    await $.tool.call({
-      tool: 'Edit',
-      file_path: '/x/lib/src/a.ts',
-      old_string: 'a',
-      new_string: 'b',
-    })
+    await edit($, '/x/lib/src/a.ts')
   })
   expect(await words(await row($))).toContain('2 files changed in lib')
 })

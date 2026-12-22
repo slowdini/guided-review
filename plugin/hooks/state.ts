@@ -8,6 +8,7 @@ import type { EngineInterface } from 'claude-code'
 import { atom, read, update } from 'claude-code'
 
 import type { Offer, PaneState, Review, ReviewComment, Ticket } from '../types'
+import { fitTickets } from './tickets'
 
 const FRESH_PANE: PaneState = {
   isListOpen: false,
@@ -179,7 +180,7 @@ export function getTickets($: EngineInterface) {
 }
 
 export function changeTickets($: EngineInterface, change: (all: Ticket[]) => Ticket[]) {
-  return update($, tickets, change, { lasts: 'transcript' })
+  return update($, tickets, all => fitTickets(change(all)), { lasts: 'transcript' })
 }
 
 export function getIsOpen($: EngineInterface) {

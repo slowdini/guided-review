@@ -97,7 +97,7 @@ test('the message gives each comment its file, its lines and the code', () => {
       ],
       { name: 'app', base: 'dev', isStale: false },
     ),
-  ).toBe(`The user read your changes in app since dev in the guided review and left 3 comments, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.
+  ).toBe(`The user went through a guided review of the changes in app since dev and left 3 comments, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.
 
 1. src/a.ts:2-3
 \`\`\`diff

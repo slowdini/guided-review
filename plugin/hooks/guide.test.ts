@@ -31,8 +31,7 @@ function snapshotOf(patch: string): Snapshot {
 }
 
 const SMALL = snapshotOf(change('src/a.ts', ['a']) + change('src/b.ts', ['b']) + LOGO)
-const reply = (sections: unknown[]) =>
-  JSON.stringify({ title: 'Add a parser', overview: 'It parses.', sections })
+const reply = (sections: unknown[]) => JSON.stringify({ title: 'Add a parser', sections })
 const section = (title: string, hunks: string[], kind = 'core') => ({
   title,
   summary: `About ${title}.`,
@@ -99,7 +98,6 @@ test('a guide is read as the model wrote it', () => {
 
   expect(read).toEqual({
     title: 'Add a parser',
-    overview: 'It parses.',
     sections: [
       { title: 'Parser', summary: 'About Parser.', kind: 'core', hunks: ['h1'], files: [] },
       { title: 'Tests', summary: 'About Tests.', kind: 'tests', hunks: ['h2'], files: [] },
@@ -138,13 +136,7 @@ test('a reply in a code fence is read, and backticks are taken out of the words'
 })
 
 test('a reply that is no guide is none', () => {
-  for (const text of [
-    '',
-    'Sure! Here is',
-    '{}',
-    '[]',
-    '{"title":"x","overview":"y","sections":3}',
-  ]) {
+  for (const text of ['', 'Sure! Here is', '{}', '[]', '{"title":"x","sections":3}']) {
     expect(readGuide(text, SMALL)).toBeNull()
   }
 })
@@ -174,7 +166,7 @@ test('an updated guide keeps the reviewed mark on sections whose changes are all
     change('src/new.ts', ['n']) + change('src/a.ts', ['a']) + change('src/b.ts', ['B']) + LOGO,
   )
   const guide = (sections: [string, string[]][]): Guide => ({
-    ...{ title: 't', overview: 'o' },
+    ...{ title: 't' },
     sections: [
       ...sections.map(([title, hunks]) => ({
         ...{ title, summary: '', kind: 'core' as const, hunks, files: [] },
