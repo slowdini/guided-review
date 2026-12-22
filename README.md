@@ -99,6 +99,8 @@ npm test
 
 The design and the facts about panes the code depends on are in [design/README.md](design/README.md).
 
+Open pull requests against `dev`, the default branch. Installs come from `main`, which a release merges `dev` into. [RELEASE.md](RELEASE.md) covers how to make one.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
