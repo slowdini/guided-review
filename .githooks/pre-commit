@@ -1,0 +1,23 @@
+#!/bin/sh
+# Lints and formats the staged files, then typechecks when TypeScript is
+# staged. `npm install` points git at this folder (core.hooksPath). The git
+# pane's Commit button runs through Bash, so this hook runs there too.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+bin=node_modules/.bin
+
+if [ ! -x "$bin/biome" ]; then
+  echo "pre-commit: biome isn't installed. Run npm install." >&2
+  exit 1
+fi
+
+"$bin/biome" check --staged --no-errors-on-unmatched --files-ignore-unknown=true
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '\.tsx?$'; then
+  if [ -d plugin/.claude-plugin/types/claude-code ]; then
+    "$bin/tsc" --noEmit -p plugin
+  else
+    echo "pre-commit: typecheck skipped. Claude Code writes plugin/.claude-plugin/types/ when it loads the mod, such as with claude --plugin-dir plugin." >&2
+  fi
+fi

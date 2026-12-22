@@ -1,0 +1,18 @@
+{
+  "name": "guided-review",
+  "private": true,
+  "description": "Development tooling for the guided-review Claude Code plugin, which lives in plugin/. Installs get only plugin/, so none of this reaches plugin users.",
+  "license": "MIT",
+  "scripts": {
+    "check": "biome check .",
+    "fix": "biome check --write .",
+    "typecheck": "tsc --noEmit -p plugin",
+    "test": "claude plugin test plugin",
+    "validate": "claude plugin validate . && claude plugin validate plugin",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "typescript": "7.0.2"
+  }
+}
