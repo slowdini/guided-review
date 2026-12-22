@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { ReviewComment } from '../types'
-import { commentsMessage, findLines, whereText } from './comments'
+import { commentsMessage, findLines, QUOTE_LINES, reanchor, whereText } from './comments'
 import { parseDiff } from './diff'
 
 const [FILE] = parseDiff(`diff --git a/src/a.ts b/src/a.ts
@@ -55,6 +55,18 @@ test('a selection over removed and new lines takes the new numbers', () => {
   })
 })
 
+test('a long selection keeps its numbers and quotes only its start', () => {
+  const lines = Array.from({ length: 90 }, (_, i) => `+line ${i + 1}`)
+  const [file] = parseDiff(
+    `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -0,0 +1,90 @@\n${lines.join('\n')}\n`,
+  )
+  const found = findLines(file!.hunks, lines.map(line => line.slice(1)).join('\n'))
+
+  expect(found).toMatchObject({ from: 1, to: 90 })
+  expect(found?.quote.length).toBe(QUOTE_LINES + 1)
+  expect(found?.quote.at(-1)).toBe('(50 more lines)')
+})
+
 test('text from elsewhere finds nothing', () => {
   for (const text of ['', '  \n ', 'nothing like it', 'const one = 1\nnothing']) {
     expect(findLines(HUNKS, text)).toBeNull()
@@ -62,7 +74,7 @@ test('text from elsewhere finds nothing', () => {
 })
 
 const comment = (over: Partial<ReviewComment>): ReviewComment => ({
-  ...{ id: '1', path: 'src/a.ts', lines: null, text: 'Why?' },
+  ...{ id: '1', path: 'src/a.ts', lines: null, text: 'Why?', isOld: false },
   ...over,
 })
 const LINES = { from: 2, to: 3, isRemoved: false, quote: ['+const two = 22', '+const three = 3'] }
@@ -85,7 +97,7 @@ test('the message gives each comment its file, its lines and the code', () => {
       ],
       { name: 'app', base: 'dev', isStale: false },
     ),
-  ).toBe(`I reviewed your changes in app since dev and have 3 comments. Answer my questions without changing code, and make the changes I ask for.
+  ).toBe(`The user read your changes in app since dev in the guided review and left 3 comments, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.
 
 1. src/a.ts:2-3
 \`\`\`diff
@@ -108,8 +120,10 @@ Why?`)
 test('one comment reads as one, and a stale review says its lines may have moved', () => {
   const text = commentsMessage([comment({})], { name: 'app', base: 'dev', isStale: true })
 
-  expect(text).toContain('have 1 comment.')
-  expect(text).toContain('The code has changed since the version I read, so lines may have moved.')
+  expect(text).toContain('left 1 comment, in')
+  expect(text).toContain(
+    'The code has changed since the version they read, so lines may have moved.',
+  )
 })
 
 test('code that holds a fence is quoted whole', () => {
@@ -118,4 +132,35 @@ test('code that holds a fence is quoted whole', () => {
   expect(commentsMessage([comment({ lines })], { name: 'a', base: 'b', isStale: false })).toContain(
     '````diff\n+```ts\n+x\n+```\n````',
   )
+})
+
+test('after an update, a comment follows its lines to their new numbers', () => {
+  const [moved] = parseDiff(`diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -11,3 +21,4 @@
+ const one = 1
++const two = 22
++const three = 3
+ end
+`)
+  const [kept] = reanchor([comment({ lines: LINES })], [moved!])
+
+  expect(kept).toMatchObject({ isOld: false, lines: { from: 22, to: 23 } })
+})
+
+test('a comment whose lines are gone keeps them, and says they are from before', () => {
+  const [other] = parseDiff(`diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1 +1 @@
+-x
++y
+`)
+
+  expect(reanchor([comment({ lines: LINES })], [other!])[0]).toMatchObject({
+    isOld: true,
+    lines: { from: 2, to: 3 },
+  })
+  expect(reanchor([comment({})], [])[0]).toMatchObject({ isOld: false, lines: null })
 })

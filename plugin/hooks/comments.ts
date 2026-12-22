@@ -1,8 +1,11 @@
 // What a comment is about, and the one message all of them go to Claude in.
 
-import type { LineRange, ReviewComment, ReviewHunk } from '../types'
+import type { LineRange, ReviewComment, ReviewFile, ReviewHunk } from '../types'
 import { linesOf } from './diff'
 import { plural } from './text'
+
+/** How many of the lines a comment is about it quotes. */
+export const QUOTE_LINES = 40
 
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
 /** A line copied with the number and sign a diff shows beside it. */
@@ -37,12 +40,46 @@ export function findLines(hunks: readonly ReviewHunk[], selected: string): LineR
       from: numbers[0] ?? 1,
       to: numbers.at(-1) ?? 1,
       isRemoved: fresh.length === 0,
-      quote: raw.slice(first.i, last.i + 1),
+      quote: quoteOf(raw.slice(first.i, last.i + 1)),
     }
   }
 
   return null
 }
+
+function quoteOf(lines: readonly string[]): string[] {
+  const more = lines.length - QUOTE_LINES
+
+  return more > 0 ? [...lines.slice(0, QUOTE_LINES), `(${more} more lines)`] : [...lines]
+}
+
+/**
+ * The comments after the changes were read again: each follows its lines to
+ * where they are now, or keeps its old numbers when they are gone.
+ */
+export function reanchor(
+  comments: readonly ReviewComment[],
+  files: readonly ReviewFile[],
+): ReviewComment[] {
+  return comments.map(comment => {
+    if (comment.lines === null) return comment
+
+    const { from, to, isRemoved, quote } = comment.lines
+    const hunks = files.find(file => file.path === comment.path)?.hunks ?? []
+    const raw = hunks.flatMap(hunk => hunk.lines)
+    const wanted = quote.slice(0, QUOTE_LINES)
+    const at = raw.findIndex((_, start) => wanted.every((line, k) => raw[start + k] === line))
+    const line = at < 0 ? undefined : linesOf(hunks)[at + wanted.findIndex(isOn(isRemoved))]
+    const now = isRemoved ? line?.old : line?.new
+
+    if (!now) return { ...comment, isOld: true }
+
+    return { ...comment, isOld: false, lines: { ...comment.lines, from: now, to: now + to - from } }
+  })
+}
+
+/** Whether a line has a number on the side the comment counts by. */
+const isOn = (isRemoved: boolean) => (line: string) => !line.startsWith(isRemoved ? '+' : '-')
 
 /** Where `wanted` starts in `lines`, or null. */
 function firstMatch(lines: readonly string[], wanted: readonly string[]): number | null {
@@ -81,14 +118,17 @@ export function whereText(lines: LineRange | null): string {
   return isOne ? `${start} ${lines.from}` : `${start} ${lines.from} to ${lines.to}`
 }
 
-/** The message that carries the comments to Claude, in the person's voice: they wrote them and sent it. */
+/**
+ * The message that carries the comments to Claude. Claude is told the plugin
+ * sent it, so it says whose words the comments are.
+ */
 export function commentsMessage(
   comments: readonly ReviewComment[],
   review: { name: string; base: string; isStale: boolean },
 ): string {
-  const intro = `I reviewed your changes in ${review.name} since ${review.base} and have ${plural(comments.length, 'comment')}. Answer my questions without changing code, and make the changes I ask for.`
+  const intro = `The user read your changes in ${review.name} since ${review.base} in the guided review and left ${plural(comments.length, 'comment')}, in their own words under each file below. Answer their questions without changing code, and make the changes they ask for.`
   const moved = review.isStale
-    ? ' The code has changed since the version I read, so lines may have moved.'
+    ? ' The code has changed since the version they read, so lines may have moved.'
     : ''
   const list = comments.map((comment, i) => {
     const quote = comment.lines ? `\n${fenced(comment.lines.quote)}` : ''

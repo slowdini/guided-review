@@ -1,8 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 
-import type { ReviewFile, Snapshot } from '../types'
+import type { Guide, ReviewFile, Snapshot } from '../types'
 import { parseDiff } from './diff'
-import { buildPrompt, modelName, PROMPT_CHARS, readGuide, SCHEMA } from './guide'
+import {
+  buildPrompt,
+  carryMarks,
+  changedFiles,
+  modelName,
+  PROMPT_CHARS,
+  readGuide,
+  SCHEMA,
+} from './guide'
 
 const change = (path: string, lines: string[]) => `diff --git a/${path} b/${path}
 --- a/${path}
@@ -158,4 +166,49 @@ test('a model is called by its family', () => {
   expect(modelName('claude-haiku-5-5')).toBe('Haiku')
   expect(modelName('sonnet')).toBe('Sonnet')
   expect(modelName('my-model')).toBe('Claude')
+})
+
+test('an updated guide keeps the reviewed mark on sections whose changes are all the same', () => {
+  const before = snapshotOf(change('src/a.ts', ['a']) + change('src/b.ts', ['b']) + LOGO)
+  const after = snapshotOf(
+    change('src/new.ts', ['n']) + change('src/a.ts', ['a']) + change('src/b.ts', ['B']) + LOGO,
+  )
+  const guide = (sections: [string, string[]][]): Guide => ({
+    ...{ title: 't', overview: 'o' },
+    sections: [
+      ...sections.map(([title, hunks]) => ({
+        ...{ title, summary: '', kind: 'core' as const, hunks, files: [] },
+      })),
+      { title: 'Rest', summary: '', kind: 'other', hunks: [], files: ['logo.png'] },
+    ],
+  })
+  const done = carryMarks(
+    {
+      guide: guide([
+        ['One', ['h1']],
+        ['Two', ['h2']],
+      ]),
+      done: [true, true, true],
+      snapshot: before,
+    },
+    {
+      guide: guide([
+        ['New', ['h1', 'h2']],
+        ['One', ['h2']],
+        ['Two', ['h3']],
+      ]),
+      snapshot: after,
+    },
+  )
+
+  // New holds a new hunk, One is unchanged, Two was edited, and so was nothing in the rest.
+  expect(done).toEqual([false, true, false, true])
+})
+
+test('the files that changed since a snapshot are named', () => {
+  const before = snapshotOf(change('src/a.ts', ['a']) + change('src/b.ts', ['b']))
+  const after = snapshotOf(change('src/b.ts', ['B']) + change('src/c.ts', ['c']))
+
+  expect(changedFiles(before, after)).toEqual(['src/a.ts', 'src/b.ts', 'src/c.ts'])
+  expect(changedFiles(before, before)).toEqual([])
 })

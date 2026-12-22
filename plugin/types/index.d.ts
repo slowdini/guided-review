@@ -83,4 +83,79 @@ export type ReviewComment = {
   /** Null for a comment on the whole file. */
   lines: LineRange | null
   text: string
+  /** Its lines changed since it was written, so the numbers are from before. */
+  isOld: boolean
+}
+
+/** One repository's review, as the pane shows it. */
+export type Review = {
+  root: string
+  name: string
+  /** What the changes are compared with: the snapshot's `base`. */
+  base: string
+  /** The snapshot the pane shows: its hash. */
+  hash: string
+  files: number
+  added: number
+  removed: number
+  /** `new` until a guide is asked for. A guide stays while the next one is written. */
+  status: 'new' | 'writing' | 'ready' | 'failed'
+  guide: Guide | null
+  /** Why the last guide wasn't written, when `status` is `failed`. */
+  problem: string | null
+  /** What the guide was written without, as sentences. */
+  notes: string[]
+  /** The section on screen; one past the last is the finish screen. */
+  step: number
+  /** One for each section: whether the person marked it reviewed. */
+  done: boolean[]
+  /** Files that have changed since the snapshot; empty while it is current. */
+  changed: string[]
+  /** How many comments went to Claude last, until the next one is written. */
+  sent: number
+}
+
+/** A repository whose changes the row above the prompt offers to review. */
+export type Offer = {
+  root: string
+  name: string
+  /** It is the session's own repository, so its name goes without saying. */
+  isOwn: boolean
+  files: number
+  added: number
+  removed: number
+  hash: string
+}
+
+/** What is open or picked in the pane, by file path. */
+export type PaneState = {
+  isListOpen: boolean
+  /** Files folded or unfolded by hand, by section and path. */
+  folds: Record<string, boolean>
+  /** Which part of a long file is on screen, by section and path. */
+  parts: Record<string, number>
+  /** The lines the next comment on a file is about. */
+  picked: Record<string, LineRange>
+  /** The file whose last selection wasn't in its diff. */
+  missed: string | null
+  /** The file the terminal's comment field is for; null while it is closed. */
+  commentOn: string | null
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    'guided-review': {
+      reviews: Shaped<Record<string, Review>>
+      comments: Shaped<Record<string, ReviewComment[]>>
+      active: string
+      offers: Shaped<Offer[]>
+      settled: string[]
+      pane: Shaped<PaneState>
+      drafts: Record<string, string>
+      resets: Record<string, number>
+      prompts: string[]
+      tickets: Shaped<Ticket[]>
+      isOpen: boolean
+    }
+  }
 }

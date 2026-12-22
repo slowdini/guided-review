@@ -242,3 +242,43 @@ export function modelName(model: string): string {
 
   return family ? family.charAt(0).toUpperCase() + family.slice(1).toLowerCase() : 'Claude'
 }
+
+/** What a section covers, whatever its hunks are numbered: hunks by hash, and files with no diff by their counts. */
+function contents(section: GuideSection, snapshot: Snapshot): string[] {
+  const byId = new Map(
+    snapshot.files.flatMap(file => file.hunks.map(hunk => [hunk.id, hunk.hash] as const)),
+  )
+  const files = snapshot.files
+    .filter(file => section.files.includes(file.path))
+    .map(file => `${file.path} ${file.status} +${file.added} -${file.removed}`)
+
+  return [...section.hunks.map(id => byId.get(id) ?? id), ...files]
+}
+
+/** The reviewed marks for a new guide: a section keeps one when all it covers was in sections marked before. */
+export function carryMarks(
+  old: { guide: Guide; done: readonly boolean[]; snapshot: Snapshot },
+  now: { guide: Guide; snapshot: Snapshot },
+): boolean[] {
+  const read = new Set(
+    old.guide.sections.flatMap((section, i) =>
+      old.done[i] ? contents(section, old.snapshot) : [],
+    ),
+  )
+
+  return now.guide.sections.map(section =>
+    contents(section, now.snapshot).every(content => read.has(content)),
+  )
+}
+
+/** Paths of the files that aren't the same in two snapshots, in the order they appear. */
+export function changedFiles(before: Snapshot, after: Snapshot): string[] {
+  const print = (file: ReviewFile) =>
+    [file.status, file.added, file.removed, ...file.hunks.map(hunk => hunk.hash)].join(' ')
+  const was = new Map(before.files.map(file => [file.path, print(file)]))
+  const now = new Map(after.files.map(file => [file.path, print(file)]))
+
+  return [...new Set([...was.keys(), ...now.keys()])].filter(
+    path => was.get(path) !== now.get(path),
+  )
+}
