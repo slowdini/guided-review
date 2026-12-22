@@ -50,22 +50,26 @@ No change is ever hidden: whatever the guide leaves out is in a section named **
 - **git 2.25 or later**, required.
 - **GitHub CLI (`gh`)**, optional, signed in with `gh auth login`. It's only used to read GitHub issues you link to.
 
-## Install from a clone
+## Install
 
-To try it in one session, run this from the repository's folder:
+At the prompt of a Claude Code session in a terminal:
+
+```
+/plugin install guided-review --marketplace slowdini/guided-review
+```
+
+From a shell:
+
+```bash
+claude plugin install guided-review --marketplace slowdini/guided-review
+```
+
+In the desktop app, click **+** next to the prompt box, then **Plugins** > **Add marketplace**, enter `slowdini/guided-review`, then **Add plugin**.
+
+To try a clone of this repository in one session without installing it, run this from its folder:
 
 ```bash
 claude --plugin-dir ./plugin
-```
-
-To install it for every session, add the folder as a marketplace first:
-
-```bash
-claude plugin marketplace add ./
-```
-
-```bash
-claude plugin install guided-review@guided-review
 ```
 
 ## Options
