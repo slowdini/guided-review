@@ -24,11 +24,13 @@ Full window puts the header, progress and section list in a column on the left. 
 
 ## What a pane can and can't do
 
-Measured in the desktop app with a throwaway plugin on 2026-12-21. The code depends on these.
+Measured on 2026-12-21, in the desktop app with a throwaway plugin and in the terminal with this one. The code depends on these.
 
 - **Lines in a native diff can't be pressed.** `$.ui.selection()` does return the text selected in one, which is how a comment finds its lines. The right-click menu doesn't offer a plugin's item over a pane, so it isn't used.
 - **A repeated `placement: 'full'` is ignored.** After the person leaves full window, asking again does nothing until the pane has been opened once without a placement. The plugin always sends both.
 - **A pane behind another tab reports `isShown: true`**, and opening it again doesn't bring it forward. Closing it and opening it does.
 - **A desktop pane scrolls as a whole**, so nothing can stay pinned. In the terminal, one `overflowY="scroll"` box can.
 - **One drawing holds 100,000 characters.** The pane draws one section at a time and splits long files into parts.
+- **On the terminal, the keyboard goes by a control's place, not its key.** When a press removes the control, the keyboard goes back to the prompt. When it adds or removes controls before it, a neighbor gets the keyboard. The plugin asks for the control it means twice: at the press and after the redraw.
+- **A terminal pane is refused the keyboard while a button in the row above the prompt holds it.** Opened from that row, the pane asks again once the row has gone.
 - **A field keeps its typed text and the pane its scroll position** across redraws. A field empties when it's drawn under a new key.
