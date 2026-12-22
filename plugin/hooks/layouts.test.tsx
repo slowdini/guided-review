@@ -134,16 +134,18 @@ test('on the terminal, the keyboard stays on the control pressed, or goes to wha
   const moved = async (act: () => Promise<unknown>) => {
     fake.focused.length = 0
     await act()
+    await fake.clock.advance(100)
+    // Once at the press and once after the redraw, which can move it along.
+    expect(fake.focused).toHaveLength(2)
 
-    return [...fake.focused]
+    return [...new Set(fake.focused)]
   }
 
   expect(await moved(() => ui.press({ key: 'comment:open' }))).toEqual([await field()])
   expect(await moved(() => ui.press({ key: 'comment:cancel' }))).toEqual(['comment:open'])
-  await ui.press({ key: 'comment:open' })
+  await moved(() => ui.press({ key: 'comment:open' }))
   const key = await field()
   expect(await moved(() => ui.input({ key, text: 'Why?' }))).toEqual(['comment:open'])
-  // Asked for though it is still drawn: another section's controls would take its place.
   expect(await moved(() => ui.press({ key: 'next' }))).toEqual(['next'])
   expect(await moved(() => ui.press({ key: 'previous' }))).toEqual(['next'])
   expect(await moved(() => ui.press({ key: 'reviewed' }))).toEqual(['reviewed'])
@@ -152,6 +154,22 @@ test('on the terminal, the keyboard stays on the control pressed, or goes to wha
   expect(await moved(() => ui.press({ key: 'back' }))).toEqual(['reviewed'])
   await ui.press({ key: 'sections' })
   expect(await moved(() => ui.press({ key: 'go:1' }))).toEqual(['sections'])
+})
+
+test("starting from the terminal's row asks for the keyboard again once the row is gone", async ($, on) => {
+  const w: FakeWorld = { root: '/w/app', repos: { '/w/app': { diff: '' } } }
+  const fake = await start($, on, w)
+
+  await turn($, fake, () => {
+    w.repos['/w/app']!.diff = DIFF
+  })
+  await (await row($, 'terminal')).press({ key: 'offer:start' })
+  // The first is refused while the row's own button holds the keyboard.
+  await fake.clock.advance(200)
+  expect(fake.opened).toEqual([
+    { id: 'guided-review', focus: true },
+    { id: 'guided-review', focus: true },
+  ])
 })
 
 test('on desktop the keyboard stays where the person has it', async ($, on) => {

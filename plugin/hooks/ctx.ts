@@ -23,13 +23,22 @@ export const BAR = 0.3
 
 export const isTerminal = (ctx: Pick<Ctx, 'e'>) => ctx.e.surface === 'terminal'
 
+/** How long the terminal takes to draw what a press changed. */
+const REDRAW_MS = 80
+
 /**
- * Puts the terminal's keyboard on a control. It has to be said after every
- * press that redraws the buttons: the keyboard goes back to the prompt when
- * the control pressed is gone, and to a neighbor when others come before it.
+ * Puts the terminal's keyboard on a control after a press redrew the pane. It
+ * asks twice. At once, or a press whose own control goes away hands the
+ * keyboard back to the prompt. And after the redraw, because the terminal
+ * counts controls: when some before it came or went, a neighbor has it now.
  */
 export async function handOn($: EngineInterface, ctx: Pick<Ctx, 'e'>, key: string): Promise<void> {
   if (!isTerminal(ctx)) return
-  // Refused when the person has moved on, and then it is theirs.
+  $.clock.after(REDRAW_MS, () => void focus($, key))
+  await focus($, key)
+}
+
+/** Refused when the person has moved on, and then the keyboard is theirs. */
+async function focus($: EngineInterface, key: string): Promise<void> {
   await $.ui.focus({ requestId: PANE, key }).catch(() => undefined)
 }

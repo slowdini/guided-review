@@ -5,7 +5,7 @@ import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
 import type { Offer, Review } from '../types'
 import { sendComments } from './remarks'
-import { raisePane, startOffered } from './review'
+import { raisePane, startOffered, takeKeyboard } from './review'
 import { getActive, getComments, getIsOpen, getOffers, getReview, setOffers, settle } from './state'
 import { plural } from './text'
 
@@ -36,7 +36,14 @@ function writingRow($: EngineInterface, e: RowInput): RenderElement {
   return (
     <Box gap="sm" justifyContent="space-between">
       <Text>Writing the review guide</Text>
-      <Button key="row:open" label="Open review" onPress={() => raisePane($)} />
+      <Button
+        key="row:open"
+        label="Open review"
+        onPress={async () => {
+          await raisePane($)
+          takeKeyboard($, e.surface)
+        }}
+      />
     </Box>
   )
 }
@@ -57,7 +64,16 @@ function commentsRow(
         sent
       </Text>
       <Box gap="sm">
-        <Button key="row:open" plain dimColor label="Open review" onPress={() => raisePane($)} />
+        <Button
+          key="row:open"
+          plain
+          dimColor
+          label="Open review"
+          onPress={async () => {
+            await raisePane($)
+            takeKeyboard($, e.surface)
+          }}
+        />
         <Button
           key="row:send"
           label="Send to Claude"
@@ -90,7 +106,14 @@ function offerRow($: EngineInterface, e: RowInput, offers: Offer[]): RenderEleme
           label="Not now"
           onPress={() => dismissOffers($)}
         />
-        <Button key="offer:start" label="Start guided review" onPress={() => startOffered($)} />
+        <Button
+          key="offer:start"
+          label="Start guided review"
+          onPress={async () => {
+            await startOffered($)
+            takeKeyboard($, e.surface)
+          }}
+        />
       </Box>
     </Box>
   )

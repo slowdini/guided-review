@@ -1,7 +1,7 @@
 // What the pane's and the row's controls do: open a review, have the guide
 // written, step through it, and keep it with the conversation.
 
-import type { EngineInterface, ModelCompleteResult, ModelEffort } from 'claude-code'
+import type { EngineInterface, ModelCompleteResult, ModelEffort, RenderSurface } from 'claude-code'
 
 import type { Review, Snapshot, Ticket } from '../types'
 import { reanchor } from './comments'
@@ -51,6 +51,9 @@ const snapshots = new Map<string, Snapshot>()
 /** How long a file of changes is kept after it was written. */
 const KEEP_MS = 30 * 86_400_000
 
+/** How long the row above the prompt takes to go once it has nothing to say. */
+const ROW_GONE_MS = 100
+
 /** How long after an edit the code is compared with the review: edits come in bursts. */
 const SETTLE_MS = 1000
 
@@ -96,6 +99,16 @@ export async function raisePane($: EngineInterface): Promise<void> {
   if (panes.some(pane => pane.id === PANE)) await $.ui.close({ id: PANE })
   await setIsOpen($, true)
   await $.ui.open({ id: PANE, title: TITLE, focus: true })
+}
+
+/**
+ * Asks for the terminal's keyboard once more after the row above the prompt
+ * opened the pane. The button pressed there still held it, and a pane is
+ * refused the keyboard until the row has gone.
+ */
+export function takeKeyboard($: EngineInterface, surface: RenderSurface): void {
+  if (surface !== 'terminal') return
+  $.clock.after(ROW_GONE_MS, () => void $.ui.open({ id: PANE, title: TITLE, focus: true }))
 }
 
 /** Gives the pane the whole window, or puts it back beside the conversation. */

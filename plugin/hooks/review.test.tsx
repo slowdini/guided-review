@@ -130,7 +130,7 @@ test('the pane opens on the first section, with its files and their diffs', asyn
   const said = await words(ui)
 
   expect(said).toContain('Add a parser')
-  expect(said).toContain('3 files changed since dev +29 −1')
+  expect(said).toContain('3 files changed in app since dev +29 −1')
   expect(said).toContain('Section 1 of 3, 0 reviewed')
   expect(said).toContain('The parser')
   expect(said).toContain('Reads the input.')

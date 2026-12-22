@@ -117,6 +117,7 @@ function header($: EngineInterface, ctx: Ctx, all: readonly Review[]): RenderEle
   const { Box, Button, Select, Text } = $.ui.resolve(ctx.e)
   const { review } = ctx
   const isFull = ctx.e.props.placement === 'full'
+  // With several, the picker names it.
   const place = all.length > 1 ? '' : ` in ${review.name}`
 
   return (
@@ -136,7 +137,7 @@ function header($: EngineInterface, ctx: Ctx, all: readonly Review[]): RenderEle
         )}
       </Box>
       <Text dimColor size="footnote">
-        {plural(review.files, 'file')} changed{review.guide ? '' : place} since {review.base}{' '}
+        {plural(review.files, 'file')} changed{place} since {review.base}{' '}
         <Text color="success">+{review.added}</Text> <Text color="error">−{review.removed}</Text>
       </Text>
       {all.length > 1 && (
