@@ -1,6 +1,7 @@
 // The same review in the pane's other shapes: the whole window, the terminal
 // and the small widget.
 
+import type { RenderSurface } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import type { FakeWorld, TestEngine } from './fake-machine'
@@ -68,6 +69,24 @@ test('a full window too narrow for two columns keeps one', async ($, on) => {
   const ui = await pane($, 'desktop', { placement: 'full', bodyColumns: 70 })
 
   expect(await ui.find({ key: 'sections' })).toBeDefined()
+})
+
+test('only the whole window on desktop brings room around its edge', async ($, on) => {
+  await reviewing($, on)
+
+  const edge = async (...[surface, size]: [RenderSurface, Parameters<typeof pane>[2]]) => {
+    const ui = await pane($, surface, size)
+    const { props } = (await ui.drawn()) as { props?: { paddingX?: number; paddingY?: number } }
+
+    await ui.unmount()
+
+    return [props?.paddingX, props?.paddingY]
+  }
+
+  expect(await edge('desktop', { placement: 'full', bodyColumns: 160 })).toEqual([2, 1])
+  expect(await edge('desktop', { placement: 'full', bodyColumns: 70 })).toEqual([2, 1])
+  expect(await edge('desktop', { placement: 'dock' })).toEqual([undefined, undefined])
+  expect(await edge('terminal', { placement: 'full' })).toEqual([undefined, undefined])
 })
 
 test('the terminal scrolls the section between a header and buttons that stay', async ($, on) => {

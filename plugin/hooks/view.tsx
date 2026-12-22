@@ -26,7 +26,21 @@ const TWO_COLUMNS = 90
 /** Cells the left column takes. */
 const LEFT_CELLS = 38
 
+/** The pane. The app draws the whole window's content right up to its edge, so there it brings its own room. */
 export async function renderPane($: EngineInterface, e: PaneInput): Promise<RenderElement> {
+  const { Box } = $.ui.resolve(e)
+  const drawn = await drawPane($, e)
+
+  if (e.surface === 'terminal' || e.props.placement !== 'full') return drawn
+
+  return (
+    <Box flexDirection="column" paddingX={2} paddingY={1}>
+      {drawn}
+    </Box>
+  )
+}
+
+async function drawPane($: EngineInterface, e: PaneInput): Promise<RenderElement> {
   const [root, reviews, pane, resets] = await Promise.all([
     getActive($),
     getReviews($),
